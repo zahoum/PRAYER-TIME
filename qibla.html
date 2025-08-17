@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Qibla Finder</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root {
+      --bg-color: #f9f9f9;
+      --text-color: #222;
+      --card-bg: white;
+      --primary: #1e90ff;
+      --accent: green;
+    }
+
+    body.dark {
+      --bg-color: #121212;
+      --text-color: #f0f0f0;
+      --card-bg: #1e1e1e;
+      --primary: #00bfff;
+      --accent: #90ee90;
+    }
+
+    body {
+      font-family: "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      transition: background-color 0.3s, color 0.3s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 60px;
+    }
+
+    .qibla-box {
+      background: var(--card-bg);
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+      padding: 30px 40px;
+      text-align: center;
+      transition: background 0.3s;
+      max-width: 400px;
+      width: 90%;
+    }
+
+    h2 {
+      margin-top: 0;
+      color: var(--primary);
+    }
+
+    #direction {
+      font-size: 1.4rem;
+      color: var(--accent);
+      margin-top: 20px;
+    }
+
+    #arrow {
+      font-size: 60px;
+      margin-top: 30px;
+      transition: transform 0.5s ease-in-out;
+      display: inline-block;
+    }
+
+    .back-link {
+      display: block;
+      margin-top: 30px;
+      color: var(--primary);
+      text-decoration: none;
+      font-size: 16px;
+    }
+
+    .back-link:hover {
+      text-decoration: underline;
+    }
+
+    .toggle-btn {
+      margin-top: -25px;
+      margin-left: 40%;
+      margin-bottom: auto;
+      padding: 10px 10px;
+      font-size: 16px;
+      border: none;
+      border-radius: 6px;
+      background-color: var(--primary);
+      color: white;
+      cursor: pointer;
+      transition: background 0.3s;
+
+      
+    }
+
+    .toggle-btn:hover {
+      background-color: #007acc;
+    }
+    .tobtn{
+        display: flex;
+        flex-direction: row;
+        
+    }
+  </style>
+</head>
+<body>
+  <div class="qibla-box">
+    <div class="tobtn">
+    <h2 style="margin-left: 170px;">Qibla</h2>
+    <button class="toggle-btn" onclick="toggleTheme()">🌙</button>
+    </div>
+    <p>Allow location and motion access to find the Qibla direction.</p>
+    <div id="direction">Waiting for location...</div>
+    <div id="arrow">🧭</div>
+    
+  </div>
+  <a href="index.php" class="back-link">← Back to Home</a>
+
+  <script>
+    // Qibla Calculation
+    const kaabaLat = 21.4225;
+    const kaabaLng = 39.8262;
+    let qiblaBearing = 0;
+
+    function toRadians(deg) {
+      return deg * Math.PI / 180;
+    }
+
+    function toDegrees(rad) {
+      return rad * 180 / Math.PI;
+    }
+
+    function calculateQibla(lat, lng) {
+      const dLon = toRadians(kaabaLng - lng);
+      const latRad = toRadians(lat);
+      const kaabaLatRad = toRadians(kaabaLat);
+
+      const y = Math.sin(dLon);
+      const x = Math.cos(latRad) * Math.tan(kaabaLatRad) - Math.sin(latRad) * Math.cos(dLon);
+      let bearing = Math.atan2(y, x);
+      bearing = toDegrees(bearing);
+      return (bearing + 360) % 360;
+    }
+
+    function updateArrow(rotation) {
+      document.getElementById('arrow').style.transform = 'rotate(' + rotation + 'deg)';
+    }
+
+    // Get user's location
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(function(pos) {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        qiblaBearing = calculateQibla(lat, lng);
+        document.getElementById('direction').textContent =
+          'Qibla direction: ' + qiblaBearing.toFixed(2) + '° from North';
+      }, function() {
+        document.getElementById('direction').textContent = 'Location access denied.';
+      });
+    } else {
+      document.getElementById('direction').textContent = 'Geolocation not supported.';
+    }
+
+    // Handle compass orientation
+    if (window.DeviceOrientationEvent) {
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission()
+          .then(function (response) {
+            if (response === 'granted') {
+              window.addEventListener('deviceorientation', handleOrientation, true);
+            }
+          })
+          .catch(console.error);
+      } else {
+        window.addEventListener('deviceorientation', handleOrientation, true);
+      }
+    }
+
+    function handleOrientation(event) {
+      let alpha = event.alpha;
+      if (typeof event.webkitCompassHeading !== "undefined") {
+        alpha = event.webkitCompassHeading; // iOS
+      }
+      if (alpha !== null) {
+        const rotation = qiblaBearing - alpha;
+        updateArrow(rotation);
+      }
+    }
+
+    // Theme toggle
+    function toggleTheme() {
+      const isDark = document.body.classList.toggle('dark');
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    }
+
+    // Apply saved theme
+    (function() {
+      const saved = localStorage.getItem('theme');
+      if (saved === 'dark') {
+        document.body.classList.add('dark');
+      }
+    })();
+  </script>
+</body>
+</html>
